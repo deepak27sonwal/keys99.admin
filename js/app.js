@@ -15,6 +15,7 @@ import { archivePage } from './archive.js';
 import { reportsPage } from './reports.js';
 import { analyticsPage } from './analytics.js';
 import { rentalsPage, pendingRentalCount } from './rentals.js';
+import { rentalEnquiriesPage, newRentalEnquiryCount } from './rental-enquiries.js';
 import { bindLiveTile } from './live-visitors.js';
 import { signedInWithEmailCode } from './session-check.js';
 import { sessionExpiredReason, startSessionTimeout, clearActivity } from './session-timeout.js';
@@ -112,12 +113,13 @@ if (buildEl) buildEl.textContent = `Build ${document.querySelector('meta[name="b
 async function loadSidebarCounts() {
   const T = k => PROJECT_KINDS[k].tables;
   const sum = arr => arr.reduce((a, b) => a + b, 0);
-  const [residential, commercial, enquiriesByKind, moderationByKind, rentalsPending] = await Promise.all([
+  const [residential, commercial, enquiriesByKind, moderationByKind, rentalsPending, rentalEnquiriesNew] = await Promise.all([
     count(T('residential').project, q => q.is('deleted_at', null).eq('moderation_status', 'published')),
     count(T('commercial').project, q => q.is('deleted_at', null).eq('moderation_status', 'published')),
     Promise.all(KIND_KEYS.map(k => count(T(k).enquiries, q => q.in('status', ['new', 'contacted', 'follow_up'])))),
     Promise.all(KIND_KEYS.map(k => count(T(k).project, q => q.is('deleted_at', null).in('moderation_status', ['pending_verification', 'under_review', 'changes_required', 'resubmitted'])))),
-    pendingRentalCount()
+    pendingRentalCount(),
+    newRentalEnquiryCount()
   ]);
   const enquiriesOpen = sum(enquiriesByKind);
   const moderationPending = sum(moderationByKind);
@@ -126,6 +128,7 @@ async function loadSidebarCounts() {
   $('#count-enquiries').textContent = enquiriesOpen;
   $('#count-moderation').textContent = moderationPending;
   $('#count-rentals').textContent = rentalsPending;
+  $('#count-rental-enquiries').textContent = rentalEnquiriesNew;
   $('#notif-dot').hidden = moderationPending + rentalsPending === 0;
 }
 
@@ -1195,6 +1198,7 @@ const PAGES = {
   enquiries: (openId) => enquiriesPage(openId),
   moderation: moderationPage,
   rentals: () => rentalsPage(content, { currentUser, onCountChange: loadSidebarCounts }),
+  'rental-enquiries': () => rentalEnquiriesPage(content, { onCountChange: loadSidebarCounts }),
   archive: () => archivePage(content, navigate, isSuperAdmin),
   analytics: () => analyticsPage(content),
   'report-projects': () => reportsPage(content, navigate, 'projects'),
