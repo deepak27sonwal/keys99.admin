@@ -269,6 +269,9 @@ or 90 days, in India time; remembered per browser) that controls everything unde
 Everything is worked out in the browser from `site_visits` rows, fetched 1,000 at a time (up to
 60,000 per view).
 
+**Enquiries by type**, under the top cards, splits the Enquiries total into Residential, Commercial and
+Rental for the chosen period, each with its change against the previous period and a trend line.
+
 ## Profile
 
 **Profile** (sidebar, `js/profile.js`) is each admin's own account page:
