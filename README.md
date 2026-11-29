@@ -224,6 +224,12 @@ documents in the private `rental-property-documents` bucket). **Rental Listings*
   and only with at least one photo and one document, and they can't set approval fields.
   Approving queues a site rebuild.
 
+**Rental Enquiries** (sidebar, below Rental Listings; `js/rental-enquiries.js`) lists the leads visitors
+send from a rental listing on keys99.com (`rental_property_enquiries`): name, phone, email, listing,
+preferred contact and message, in New / Contacted / Closed / Spam / All tabs with search and filters.
+The eye button opens the enquiry with call, WhatsApp and email links and a status to update. The
+sidebar count shows new ones.
+
 ## Admin sign-in
 
 Two steps (`login.html`): email + password, then a code Supabase emails to the admin (the same
