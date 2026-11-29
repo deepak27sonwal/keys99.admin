@@ -25,6 +25,11 @@ const SITE = 'https://keys99.com';
 const DAY = 86400000;
 const IST = 19800000;                       // +05:30
 const RANGE_KEY = 'k99-analytics-range';
+const ENQUIRY_KINDS = [
+  { id: 'residential', label: 'Residential', help: 'Enquiries on residential projects' },
+  { id: 'commercial', label: 'Commercial', help: 'Enquiries on commercial projects' },
+  { id: 'rental', label: 'Rental', help: 'Enquiries on rental listings' }
+];
 const RANGES = [
   { id: 'today', label: 'Today', days: 1 },
   { id: '7d', label: '7 days', days: 7 },
@@ -175,7 +180,8 @@ async function loadData(period) {
       .gte('created_at', new Date(period.start).toISOString()).order('created_at', { ascending: false }).limit(100),
     callManageAdmins({ action: 'buyer_overview' }).catch(e => ({ error: e.message || String(e) }))
   ]);
-  const enquiryRows = [...res.rows, ...com.rows, ...rent.rows];
+  const tag = (rows, kind) => rows.map(r => ({ ...r, kind }));
+  const enquiryRows = [...tag(res.rows, 'residential'), ...tag(com.rows, 'commercial'), ...tag(rent.rows, 'rental')];
   const enquiryError = [res, com, rent].map(x => x.error).find(Boolean) || null;
   return { visits, enquiryRows, enquiryError, activity, buyers };
 }
@@ -213,6 +219,15 @@ function analyse(period, data) {
   const visitorSets = Array.from({ length: n }, () => new Set());
   cur.forEach(r => { const i = bucketIndex(period, r.ts); if (i >= 0 && i < n) { views[i]++; visitorSets[i].add(visitor(r)); } });
   enqCur.forEach(t => { const i = bucketIndex(period, t); if (i >= 0 && i < n) enq[i]++; });
+
+  // The same enquiry count split by where it came from.
+  const enquiryKinds = ENQUIRY_KINDS.map(k => {
+    const own = data.enquiryRows.filter(r => r.kind === k.id).map(ts);
+    const spark = series();
+    const inCur = own.filter(t => t >= period.start && t <= period.end);
+    inCur.forEach(t => { const i = bucketIndex(period, t); if (i >= 0 && i < n) spark[i]++; });
+    return { ...k, value: inCur.length, prev: own.filter(t => t >= period.prevStart && t <= period.prevEnd).length, fmt: fmtCompact, spark };
+  });
   const visitors = visitorSets.map(s => s.size);
 
   const totals = rs => ({ views: rs.length, visitors: new Set(rs.map(visitor)).size });
@@ -254,7 +269,7 @@ function analyse(period, data) {
   const hours = Array.from({ length: 24 }, () => 0);
   cur.forEach(r => { hours[istHour(r.ts)]++; });
 
-  return { hourly: period.hourly, buckets, views, visitors, kpis, topPages, sources, devices, kinds, hours, totals: tc };
+  return { hourly: period.hourly, buckets, views, visitors, kpis, enquiryKinds, topPages, sources, devices, kinds, hours, totals: tc };
 }
 
 // ---------- SVG helpers ----------
@@ -301,8 +316,8 @@ function deltaHtml(k, prevLabel) {
   return `<div class="an-delta ${up ? 'up' : 'down'}" title="Previous period: ${escapeHtml(k.fmt(k.prev))}">${up ? ARROW_UP : ARROW_DOWN}<b>${txt}</b> <span>vs ${escapeHtml(prevLabel)}</span></div>`;
 }
 
-function kpiTilesHtml(kpis, prevLabel) {
-  return `<div class="an-kpis">${kpis.map(k => `
+function kpiTilesHtml(kpis, prevLabel, cls = '') {
+  return `<div class="an-kpis${cls ? ' ' + cls : ''}">${kpis.map(k => `
     <div class="an-kpi" data-kpi="${k.id}">
       <div class="an-kpi-label" title="${escapeHtml(k.help)}">${escapeHtml(k.label)}</div>
       <div class="an-kpi-value">${escapeHtml(k.fmt(k.value))}</div>
@@ -621,6 +636,7 @@ export async function analyticsPage(content) {
     frame.innerHTML =
       (notes.length ? `<div class="an-note" role="status">${notes.map(escapeHtml).join('<br>')}</div>` : '') +
       kpiTilesHtml(a.kpis, prevLabel) +
+      panel('Enquiries by type', 'Enquiries received in this period, by where they came from', kpiTilesHtml(a.enquiryKinds, prevLabel, 'an-kpis-3'), '', 'an-enq-kinds') +
       panel('Traffic', period.hourly ? 'Page views and visitors by hour, India time' : 'Page views and visitors per day, India time',
         `${legend}<div id="an-traffic-plot" class="an-plot"></div>`, viewToggle, 'an-traffic-panel') +
       `<div class="an-grid">
