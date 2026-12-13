@@ -71,7 +71,13 @@ begin
     coalesce(new.id, old.id),
     old.user_id, (select email from auth.users where id = old.user_id), old.role,
     new.user_id, (select email from auth.users where id = new.user_id), new.role,
-    actor, (select email from auth.users where id = actor), how, current_user, session, inet_client_addr());
+    actor, (select email from auth.users where id = actor), how,
+    -- The caller's database role. current_user here is this function's
+    -- owner (SECURITY DEFINER); the role setting still holds what the
+    -- caller switched to (authenticated, service_role...), and 'none'
+    -- means it connected as itself (session_user, e.g. postgres).
+    coalesce(nullif(current_setting('role', true), 'none'), session_user),
+    session, inet_client_addr());
   return null;
 end;
 $$;
