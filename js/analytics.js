@@ -6,7 +6,7 @@ import { liveCardHtml, bindLiveCard } from './live-visitors.js';
 // Site Analytics for keys99.com.
 //
 // - "Live now" (js/live-visitors.js): who is on the site this moment.
-// - A date range (Today / 7 / 30 / 90 days, India time) scopes everything below it: key
+// - A date range (Today / Yesterday / 7 / 30 / 90 days, India time) scopes everything below it: key
 //   numbers with the change against the previous period of the same length, a traffic chart,
 //   top pages, traffic sources, devices, page types and busiest hours, all worked out here from
 //   the raw site_visits rows keys99.com writes (js/track.js there), plus enquiries from the three
@@ -32,6 +32,7 @@ const ENQUIRY_KINDS = [
 ];
 const RANGES = [
   { id: 'today', label: 'Today', days: 1 },
+  { id: 'yesterday', label: 'Yesterday', days: 1, back: 1 },
   { id: '7d', label: '7 days', days: 7 },
   { id: '30d', label: '30 days', days: 30 },
   { id: '90d', label: '90 days', days: 90 }
@@ -163,6 +164,12 @@ async function fetchAll(table, cols, filter) {
 
 function periodFor(rangeId, now = Date.now()) {
   const r = RANGES.find(x => x.id === rangeId) || RANGES[1];
+  // Yesterday: the whole previous India-time day, compared with the day before it.
+  if (r.back) {
+    const start = istMidnight(now) - r.back * DAY;
+    const end = start + DAY - 1;
+    return { range: r, start, end, prevStart: start - DAY, prevEnd: end - DAY, hourly: true };
+  }
   const start = istMidnight(now) - (r.days - 1) * DAY;
   const span = r.days * DAY;
   return { range: r, start, end: now, prevStart: start - span, prevEnd: now - span, hourly: r.days === 1 };
@@ -177,7 +184,7 @@ async function loadData(period) {
     fetchAll('commercial_enquiries', 'created_at', since),
     fetchAll('rental_property_enquiries', 'created_at', since),
     sb.from('activity_log').select('id,actor_type,action,entity_type,entity_id,metadata,created_at')
-      .gte('created_at', new Date(period.start).toISOString()).order('created_at', { ascending: false }).limit(100),
+      .gte('created_at', new Date(period.start).toISOString()).lte('created_at', new Date(period.end).toISOString()).order('created_at', { ascending: false }).limit(100),
     callManageAdmins({ action: 'buyer_overview' }).catch(e => ({ error: e.message || String(e) }))
   ]);
   const tag = (rows, kind) => rows.map(r => ({ ...r, kind }));
@@ -459,7 +466,7 @@ function readRange() {
 }
 function saveRange(v) { try { localStorage.setItem(RANGE_KEY, v); } catch (_) {} }
 
-const PREV_LABELS = { today: 'yesterday', '7d': 'previous 7 days', '30d': 'previous 30 days', '90d': 'previous 90 days' };
+const PREV_LABELS = { today: 'yesterday', yesterday: 'the day before', '7d': 'previous 7 days', '30d': 'previous 30 days', '90d': 'previous 90 days' };
 
 // ---------- page ----------
 
@@ -598,7 +605,7 @@ export async function analyticsPage(content) {
     const period = periodFor(rangeId);
     const periodEl = root.querySelector('#an-period');
     periodEl.textContent = period.hourly
-      ? `Today, ${dayLabel(istDay(period.end), { day: 'numeric', month: 'short', year: 'numeric' })} · India time`
+      ? `${period.range.label}, ${dayLabel(istDay(period.end), { day: 'numeric', month: 'short', year: 'numeric' })} · India time`
       : `${dayLabel(istDay(period.start), { day: 'numeric', month: 'short' })} – ${dayLabel(istDay(period.end), { day: 'numeric', month: 'short', year: 'numeric' })} · India time`;
     frame.classList.add('is-loading');
     frame.setAttribute('aria-busy', 'true');

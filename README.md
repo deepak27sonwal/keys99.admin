@@ -253,8 +253,9 @@ out. The limits are `IDLE_LIMIT_MS` / `MAX_SESSION_MS` in that file.
 
 ## Analytics
 
-**Analytics** (`js/analytics.js`) opens with **Live now** (below), then a date range (Today, 7, 30
-or 90 days, in India time; remembered per browser) that controls everything under it:
+**Analytics** (`js/analytics.js`) opens with **Live now** (below), then a date range (Today, Yesterday, 7, 30
+or 90 days, in India time; remembered per browser; Yesterday is the whole previous day, hour by
+hour, compared with the day before it) that controls everything under it:
 
 - **Key numbers.** Visitors (unique browsers), page views, pages per visitor, enquiries (residential
   + commercial + rental) and conversion (enquiries ÷ visitors). Each shows the change against the
